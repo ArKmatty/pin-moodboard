@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Board Downloader for Pinterest",
+  "version": "1.0",
+  "description": "Download every pin of a board in one click, in full resolution.",
+  "permissions": ["downloads"],
+  "host_permissions": ["https://i.pinimg.com/*", "https://v1.pinimg.com/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["https://*.pinterest.com/*"], "js": ["content.js"], "run_at": "document_idle" }
+  ]
+}
