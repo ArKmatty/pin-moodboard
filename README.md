@@ -1,6 +1,13 @@
+<img src="icons/icon128.png" width="72" alt="">
+
 # Board Downloader for Pinterest
 
+![Manifest V3](https://img.shields.io/badge/manifest-v3-blue) ![License: MIT](https://img.shields.io/badge/license-MIT-green)
+
 A tiny Chrome extension that downloads every pin of a Pinterest board in one click, without opening them one by one. Free, no built-in limits, no third-party libraries.
+
+![The Download board button on a board page](docs/preview.png)
+*Illustration: a mock board with the extension's button.*
 
 ## Features
 
@@ -21,6 +28,26 @@ A tiny Chrome extension that downloads every pin of a Pinterest board in one cli
 Open a board and click **⬇ Download board** in the bottom-left corner. Files are saved to `Downloads/Pinterest/<board name>/`.
 
 If Chrome asks where to save each file, turn that option off in `chrome://settings/downloads`.
+
+## Privacy
+
+No analytics, no accounts, no external servers. The extension reads the board you are viewing, only when you click the button, and saves the files to your computer.
+
+| Permission | Why |
+| --- | --- |
+| `downloads` | Save the files |
+| `i.pinimg.com`, `v1.pinimg.com` | Fetch images and videos |
+| Content script on `pinterest.com` | Show the button and read the board |
+
+## How it works
+
+`content.js` lists the pins (and sections) through the same internal endpoints the Pinterest website uses, then sends each file to `background.js`, which saves it with `chrome.downloads`.
+
+## Troubleshooting
+
+- **No button:** reload the page after installing or updating the extension.
+- **"Pinterest returned 429":** too many requests. Wait a few minutes and try again.
+- **Something else:** [open an issue](https://github.com/ArKmatty/pin-board-downloader/issues) with the message shown on the button. Do not include private board links or screenshots with personal data.
 
 ## Disclaimer
 
