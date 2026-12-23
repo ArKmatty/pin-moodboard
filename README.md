@@ -19,6 +19,20 @@ A tiny Chrome extension that downloads every pin of a Pinterest board in one cli
 
 ## Install
 
+Pick **one** of the two (running both shows two buttons).
+
+### Option A: userscript (no ZIP)
+
+1. Install [Tampermonkey](https://www.tampermonkey.net/). On Chrome or Edge, also open the extension's details page and turn on **Allow User Scripts** (or Developer mode).
+2. Open [pin-board-downloader.user.js](https://raw.githubusercontent.com/ArKmatty/pin-board-downloader/main/pin-board-downloader.user.js) and click **Install**.
+3. Recommended, to get one folder per board: in Tampermonkey's settings, under **Downloads**, set **Download Mode** to **Browser API** and accept the permission. Without it, the board name goes into each file name instead.
+
+If downloads fail, check that `jpg`, `png`, `gif`, `webp` and `mp4` are in Tampermonkey's whitelisted file extensions.
+
+Other userscript managers may work, but are untested.
+
+### Option B: unpacked extension
+
 1. Download the project (**Code → Download ZIP**) and extract it.
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Click **Load unpacked** and select the folder that contains `manifest.json`.
