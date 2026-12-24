@@ -25,7 +25,7 @@ Pick **one** of the two (running both shows two buttons).
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/). On Chrome or Edge, also open the extension's details page and turn on **Allow User Scripts** (or Developer mode).
 2. Open [pin-board-downloader.user.js](https://raw.githubusercontent.com/ArKmatty/pin-board-downloader/main/pin-board-downloader.user.js) and click **Install**.
-3. Recommended, to get one folder per board: in Tampermonkey's settings, under **Downloads**, set **Download Mode** to **Browser API** and accept the permission. Without it, the board name goes into each file name instead.
+3. Recommended, to get one folder per board: open Tampermonkey's **Settings** and set **Config mode** to **Advanced** (the Downloads section is hidden in Novice mode). Then, under **Downloads**, set **Download Mode** to **Browser API**, save, and accept the permission. Without it, the board name goes into each file name instead.
 
 If downloads fail, check that `jpg`, `png`, `gif`, `webp` and `mp4` are in Tampermonkey's whitelisted file extensions.
 
