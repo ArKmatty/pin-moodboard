@@ -4,16 +4,22 @@
 
 ![Manifest V3](https://img.shields.io/badge/manifest-v3-blue) ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-A tiny Chrome extension that downloads every pin of a Pinterest board in one click, without opening them one by one. Free, no built-in limits, no third-party libraries.
+Turn a Pinterest board into a **scrapbook moodboard** in one click, or download every pin in full resolution. Works as a Chrome extension or a userscript. Free, no third-party libraries.
 
 ![The Download board button on a board page](docs/preview.png)
-*Illustration: a mock board with the extension's button.*
+*Illustration: a mock board with the extension's buttons.*
+
+## Moodboard
+
+Click **▦ Moodboard** on any board and get a single PNG: tilted prints with tape on cream paper, the board title, and its main colours with hex codes.
+
+![Example moodboard made from test graphics](docs/moodboard.png)
+*Example made with test graphics. It uses the first 100 pins. Pins belong to their authors: credit them or ask before sharing a moodboard publicly.*
 
 ## Features
 
 - Downloads images in original resolution when available
 - Includes carousel images and board sections (as subfolders)
-- **Moodboard:** saves one PNG with the board title, its pins (first 100) and the main colours
 - Downloads videos as MP4 when available, otherwise the cover image
 - Uses your existing browser session and never asks for your password
 - Only talks to Pinterest and its media servers
@@ -40,7 +46,7 @@ Other userscript managers may work, but are untested.
 
 ## Usage
 
-Open a board and click **⬇ Download board** in the bottom-left corner. Files are saved to `Downloads/Pinterest/<board name>/`.
+Open a board and use the buttons in the bottom-left corner: **▦ Moodboard** saves one image to your downloads folder, **⬇ Download board** saves every file. Downloaded pins are saved to `Downloads/Pinterest/<board name>/`.
 
 If Chrome asks where to save each file, turn that option off in `chrome://settings/downloads`.
 
