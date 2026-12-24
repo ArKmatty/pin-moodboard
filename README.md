@@ -13,6 +13,7 @@ A tiny Chrome extension that downloads every pin of a Pinterest board in one cli
 
 - Downloads images in original resolution when available
 - Includes carousel images and board sections (as subfolders)
+- **Moodboard:** saves one PNG with the board title, its pins (first 100) and the main colours
 - Downloads videos as MP4 when available, otherwise the cover image
 - Uses your existing browser session and never asks for your password
 - Only talks to Pinterest and its media servers

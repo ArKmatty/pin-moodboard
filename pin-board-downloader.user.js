@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Board Downloader for Pinterest
 // @namespace    https://github.com/ArKmatty/pin-board-downloader
-// @version      1.2.0
+// @version      1.3.0
 // @description  Download every pin of a board in one click, in full resolution.
 // @match        https://*.pinterest.com/*
 // @grant        GM_download
@@ -104,7 +104,8 @@ const doneNote = GM_info.downloadMode === 'browser' ? '' : ' (no folders: set Do
   const clean = (s) =>
     String(s).replace(/[<>:"/\\|?*~\u0000-\u001f]/g, '').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 60) || 'untitled';
 
-  async function run(status) {
+  // Returns the board name and its pins, grouped by folder.
+  async function readBoard(status) {
     const [username, slug] = location.pathname.split('/').filter(Boolean).map(decodeURIComponent);
     if (!username || !slug) throw new Error('Open a board first');
 
@@ -119,10 +120,15 @@ const doneNote = GM_info.downloadMode === 'browser' ? '' : ' (no folders: set Do
         groups.push({ dir: `${root}/${clean(s.title)}`, pins: await all('BoardSectionPinsResource', { section_id: s.id }) });
       }
     }
+    for (const g of groups) g.pins = g.pins.filter((p) => p.type === 'pin');
+    return { name: clean(board.name), groups };
+  }
 
+  async function download(status) {
+    const { groups } = await readBoard(status);
     const jobs = [];
     for (const { dir, pins } of groups) {
-      for (const pin of pins.filter((p) => p.type === 'pin')) {
+      for (const pin of pins) {
         const list = files(pin);
         list.forEach((urls, i) =>
           jobs.push({ urls, path: `${dir}/${pin.id}${list.length > 1 ? `_${i + 1}` : ''}` })
@@ -142,6 +148,97 @@ const doneNote = GM_info.downloadMode === 'browser' ? '' : ' (no folders: set Do
     status(failed ? `${done} downloaded, ${failed} failed` : `Done: ${done} files${typeof doneNote === 'string' ? doneNote : ''}`);
   }
 
+  // Most used colours, skipping near-white backgrounds and near-duplicates.
+  function palette(images) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 48;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    const buckets = new Map();
+    for (const img of images) {
+      x.clearRect(0, 0, 48, 48);
+      x.drawImage(img, 0, 0, 48, 48);
+      const d = x.getImageData(0, 0, 48, 48).data;
+      for (let i = 0; i < d.length; i += 4) {
+        const [r, g, b, a] = d.slice(i, i + 4);
+        if (a < 200 || Math.min(r, g, b) > 225) continue;
+        const key = ((r >> 5) << 6) | ((g >> 5) << 3) | (b >> 5);
+        const e = buckets.get(key) || [0, 0, 0, 0];
+        e[0]++; e[1] += r; e[2] += g; e[3] += b;
+        buckets.set(key, e);
+      }
+    }
+    const picked = [];
+    for (const [n, r, g, b] of [...buckets.values()].sort((p, q) => q[0] - p[0])) {
+      const rgb = [r, g, b].map((v) => Math.round(v / n));
+      if (picked.every((p) => Math.hypot(...p.map((v, i) => v - rgb[i])) > 80)) picked.push(rgb);
+      if (picked.length === 6) break;
+    }
+    return picked.map((p) => '#' + p.map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase());
+  }
+
+  // One PNG with the board title, every pin in columns and the main colours.
+  async function moodboard(status) {
+    const MAX = 100;
+    const { name, groups } = await readBoard(status);
+    const pins = groups.flatMap((g) => g.pins);
+    const images = [];
+    for (const [i, pin] of pins.slice(0, MAX).entries()) {
+      status(`Loading ${i + 1} of ${Math.min(pins.length, MAX)}...`);
+      const url = pin.images?.['736x']?.url || pin.images?.orig?.url;
+      if (!url) continue;
+      try {
+        const res = await fetch(url, { cache: 'no-cache' });
+        if (!res.ok) throw new Error(res.status);
+        images.push(await createImageBitmap(await res.blob()));
+      } catch (e) {
+        console.warn('Not loaded:', url, e);
+      }
+    }
+    if (!images.length) throw new Error('No images found');
+
+    status('Drawing...');
+    const W = 2400, PAD = 60, GAP = 24, HEAD = 170, FOOT = 190;
+    const cols = Math.min(images.length, Math.max(2, Math.min(8, Math.round(Math.sqrt(images.length * 1.5)))));
+    const colW = (W - PAD * 2 - GAP * (cols - 1)) / cols;
+    const heights = Array(cols).fill(HEAD);
+    const places = images.map((img) => {
+      const col = heights.indexOf(Math.min(...heights));
+      const h = colW * (img.height / img.width);
+      const place = { img, x: PAD + col * (colW + GAP), y: heights[col], h };
+      heights[col] += h + GAP;
+      return place;
+    });
+
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = Math.ceil(Math.max(...heights) + FOOT);
+    const x = canvas.getContext('2d');
+    x.fillStyle = '#fff';
+    x.fillRect(0, 0, W, canvas.height);
+    x.fillStyle = '#111';
+    x.font = '700 80px system-ui, sans-serif';
+    x.fillText(name, PAD, 120, W - PAD * 2);
+    for (const p of places) x.drawImage(p.img, p.x, p.y, colW, p.h);
+
+    x.font = '26px system-ui, sans-serif';
+    palette(images).forEach((hex, i) => {
+      const left = PAD + i * 190;
+      x.fillStyle = hex;
+      x.fillRect(left, canvas.height - FOOT + 20, 166, 90);
+      x.fillStyle = '#111';
+      x.fillText(hex, left, canvas.height - FOOT + 146);
+    });
+
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('Board too large to draw');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `${name} - moodboard.png`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    status(pins.length > images.length ? `Done: ${images.length} of ${pins.length} pins` : 'Moodboard saved');
+  }
+
   // Board pages are /user/board/ (or /user/board/section/).
   function onBoard() {
     const [user, slug] = location.pathname.split('/').filter(Boolean);
@@ -150,26 +247,36 @@ const doneNote = GM_info.downloadMode === 'browser' ? '' : ' (no folders: set Do
     return Boolean(user && slug) && !notUsers.includes(user) && !notBoards.includes(slug);
   }
 
-  const button = document.createElement('button');
-  const LABEL = '⬇ Download board';
-  button.textContent = LABEL;
-  button.style.cssText =
-    'position:fixed;left:24px;bottom:24px;z-index:2147483647;padding:14px 20px;border:0;border-radius:999px;' +
-    'background:#e60023;color:#fff;font:700 15px system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px #0004';
-  button.addEventListener('click', async () => {
-    button.disabled = true;
-    try {
-      await run((text) => (button.textContent = text));
-    } catch (e) {
-      button.textContent = e.message;
-    }
-    setTimeout(() => { button.textContent = LABEL; button.disabled = false; }, 5000);
-  });
-  document.body.append(button);
+  const bar = document.createElement('div');
+  bar.style.cssText = 'position:fixed;left:24px;bottom:24px;z-index:2147483647;display:flex;gap:10px';
+  let busy = false;
+
+  function addButton(label, color, action) {
+    const button = document.createElement('button');
+    button.textContent = label;
+    button.style.cssText =
+      `padding:14px 20px;border:0;border-radius:999px;background:${color};color:#fff;` +
+      'font:700 15px system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px #0004';
+    button.addEventListener('click', async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        await action((text) => (button.textContent = text));
+      } catch (e) {
+        button.textContent = e.message;
+      }
+      setTimeout(() => { button.textContent = label; busy = false; }, 5000);
+    });
+    bar.append(button);
+  }
+
+  addButton('⬇ Download board', '#e60023', download);
+  addButton('▦ Moodboard', '#1c1b22', moodboard);
+  document.body.append(bar);
 
   // Pinterest changes page without reloading, so keep checking the address.
-  // A running download keeps the button visible.
-  const refresh = () => { button.hidden = !button.disabled && !onBoard(); };
+  // A running job keeps the buttons visible.
+  const refresh = () => { bar.style.display = busy || onBoard() ? 'flex' : 'none'; };
   refresh();
   setInterval(refresh, 500);
 })();
