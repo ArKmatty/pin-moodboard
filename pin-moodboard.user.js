@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         Board Downloader for Pinterest
-// @namespace    https://github.com/ArKmatty/pin-board-downloader
-// @version      1.4.0
+// @name         Pin Moodboard
+// @namespace    https://github.com/ArKmatty/pin-moodboard
+// @version      1.4.1
 // @description  Download every pin of a board in one click, in full resolution.
 // @match        https://*.pinterest.com/*
 // @grant        GM_download
@@ -10,8 +10,8 @@
 // @connect      i.pinimg.com
 // @connect      v1.pinimg.com
 // @noframes
-// @downloadURL  https://raw.githubusercontent.com/ArKmatty/pin-board-downloader/main/pin-board-downloader.user.js
-// @updateURL    https://raw.githubusercontent.com/ArKmatty/pin-board-downloader/main/pin-board-downloader.user.js
+// @downloadURL  https://raw.githubusercontent.com/ArKmatty/pin-moodboard/main/pin-moodboard.user.js
+// @updateURL    https://raw.githubusercontent.com/ArKmatty/pin-moodboard/main/pin-moodboard.user.js
 // ==/UserScript==
 
 // GENERATED FILE: edit content.js, then run node build-userscript.js

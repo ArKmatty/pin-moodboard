@@ -1,15 +1,15 @@
-// Builds pin-board-downloader.user.js from content.js, so the logic lives in one place.
+// Builds pin-moodboard.user.js from content.js, so the logic lives in one place.
 // Run after editing content.js: node build-userscript.js
 const fs = require('fs');
 const path = require('path');
 const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8').replace(/\r\n/g, '\n');
 
 const { version } = JSON.parse(read('manifest.json'));
-const RAW = 'https://raw.githubusercontent.com/ArKmatty/pin-board-downloader/main/pin-board-downloader.user.js';
+const RAW = 'https://raw.githubusercontent.com/ArKmatty/pin-moodboard/main/pin-moodboard.user.js';
 
 const header = `// ==UserScript==
-// @name         Board Downloader for Pinterest
-// @namespace    https://github.com/ArKmatty/pin-board-downloader
+// @name         Pin Moodboard
+// @namespace    https://github.com/ArKmatty/pin-moodboard
 // @version      ${version}
 // @description  Download every pin of a board in one click, in full resolution.
 // @match        https://*.pinterest.com/*
@@ -55,4 +55,4 @@ const chrome = { runtime: { sendMessage: save } };
 const doneNote = GM_info.downloadMode === 'browser' ? '' : ' (no folders: set Download Mode to Browser API)';
 `;
 
-fs.writeFileSync(path.join(__dirname, 'pin-board-downloader.user.js'), `${header}${shim}\n${read('content.js')}`);
+fs.writeFileSync(path.join(__dirname, 'pin-moodboard.user.js'), `${header}${shim}\n${read('content.js')}`);

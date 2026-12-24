@@ -1,6 +1,6 @@
 <img src="icons/icon128.png" width="72" alt="">
 
-# Board Downloader for Pinterest
+# Pin Moodboard
 
 ![Manifest V3](https://img.shields.io/badge/manifest-v3-blue) ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
@@ -31,7 +31,7 @@ Pick **one** of the two (running both shows two buttons).
 ### Option A: userscript (no ZIP)
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/). On Chrome or Edge, also open the extension's details page and turn on **Allow User Scripts** (or Developer mode).
-2. Open [pin-board-downloader.user.js](https://raw.githubusercontent.com/ArKmatty/pin-board-downloader/main/pin-board-downloader.user.js) and click **Install**.
+2. Open [pin-moodboard.user.js](https://raw.githubusercontent.com/ArKmatty/pin-moodboard/main/pin-moodboard.user.js) and click **Install**.
 3. Recommended, to get one folder per board: open Tampermonkey's **Settings** and set **Config mode** to **Advanced** (the Downloads section is hidden in Novice mode). Then, under **Downloads**, set **Download Mode** to **Browser API**, save, and accept the permission. Without it, the board name goes into each file name instead.
 
 If downloads fail, check that `jpg`, `png`, `gif`, `webp` and `mp4` are in Tampermonkey's whitelisted file extensions.
@@ -68,7 +68,7 @@ No analytics, no accounts, no external servers. The extension reads the board yo
 
 - **No button:** reload the page after installing or updating the extension.
 - **"Pinterest returned 429":** too many requests. Wait a few minutes and try again.
-- **Something else:** [open an issue](https://github.com/ArKmatty/pin-board-downloader/issues) with the message shown on the button. Do not include private board links or screenshots with personal data.
+- **Something else:** [open an issue](https://github.com/ArKmatty/pin-moodboard/issues) with the message shown on the button. Do not include private board links or screenshots with personal data.
 
 ## Disclaimer
 
