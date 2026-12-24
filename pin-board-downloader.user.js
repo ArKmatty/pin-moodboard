@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Board Downloader for Pinterest
 // @namespace    https://github.com/ArKmatty/pin-board-downloader
-// @version      1.1.0
+// @version      1.2.0
 // @description  Download every pin of a board in one click, in full resolution.
 // @match        https://*.pinterest.com/*
 // @grant        GM_download
@@ -40,6 +40,7 @@ async function save({ urls, path }) {
 }
 
 const chrome = { runtime: { sendMessage: save } };
+const doneNote = GM_info.downloadMode === 'browser' ? '' : ' (no folders: set Download Mode to Browser API)';
 
 // "Download board" button: reads the pin list using your own session
 // (so private boards work too) and hands the files to background.js.
@@ -138,7 +139,15 @@ const chrome = { runtime: { sendMessage: save } };
       if (r?.ok) done++;
       else { failed++; console.warn('Not downloaded:', job.urls.at(-1), r?.error); }
     }
-    status(failed ? `${done} downloaded, ${failed} failed` : `Done: ${done} files`);
+    status(failed ? `${done} downloaded, ${failed} failed` : `Done: ${done} files${typeof doneNote === 'string' ? doneNote : ''}`);
+  }
+
+  // Board pages are /user/board/ (or /user/board/section/).
+  function onBoard() {
+    const [user, slug] = location.pathname.split('/').filter(Boolean);
+    const notUsers = ['pin', 'search', 'ideas', 'settings', 'business', 'today', 'news_hub', 'resource'];
+    const notBoards = ['_saved', '_created', '_drafts', '_shop', '_profile', 'pins', 'followers', 'following'];
+    return Boolean(user && slug) && !notUsers.includes(user) && !notBoards.includes(slug);
   }
 
   const button = document.createElement('button');
@@ -157,4 +166,10 @@ const chrome = { runtime: { sendMessage: save } };
     setTimeout(() => { button.textContent = LABEL; button.disabled = false; }, 5000);
   });
   document.body.append(button);
+
+  // Pinterest changes page without reloading, so keep checking the address.
+  // A running download keeps the button visible.
+  const refresh = () => { button.hidden = !button.disabled && !onBoard(); };
+  refresh();
+  setInterval(refresh, 500);
 })();

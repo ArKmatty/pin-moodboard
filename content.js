@@ -95,7 +95,15 @@
       if (r?.ok) done++;
       else { failed++; console.warn('Not downloaded:', job.urls.at(-1), r?.error); }
     }
-    status(failed ? `${done} downloaded, ${failed} failed` : `Done: ${done} files`);
+    status(failed ? `${done} downloaded, ${failed} failed` : `Done: ${done} files${typeof doneNote === 'string' ? doneNote : ''}`);
+  }
+
+  // Board pages are /user/board/ (or /user/board/section/).
+  function onBoard() {
+    const [user, slug] = location.pathname.split('/').filter(Boolean);
+    const notUsers = ['pin', 'search', 'ideas', 'settings', 'business', 'today', 'news_hub', 'resource'];
+    const notBoards = ['_saved', '_created', '_drafts', '_shop', '_profile', 'pins', 'followers', 'following'];
+    return Boolean(user && slug) && !notUsers.includes(user) && !notBoards.includes(slug);
   }
 
   const button = document.createElement('button');
@@ -114,4 +122,10 @@
     setTimeout(() => { button.textContent = LABEL; button.disabled = false; }, 5000);
   });
   document.body.append(button);
+
+  // Pinterest changes page without reloading, so keep checking the address.
+  // A running download keeps the button visible.
+  const refresh = () => { button.hidden = !button.disabled && !onBoard(); };
+  refresh();
+  setInterval(refresh, 500);
 })();

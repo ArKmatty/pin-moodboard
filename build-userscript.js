@@ -52,6 +52,7 @@ async function save({ urls, path }) {
 }
 
 const chrome = { runtime: { sendMessage: save } };
+const doneNote = GM_info.downloadMode === 'browser' ? '' : ' (no folders: set Download Mode to Browser API)';
 `;
 
 fs.writeFileSync(path.join(__dirname, 'pin-board-downloader.user.js'), `${header}${shim}\n${read('content.js')}`);
