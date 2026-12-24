@@ -132,6 +132,103 @@
     return picked.map((p) => '#' + p.map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase());
   }
 
+  // Scrapbook layout: tilted prints with tape on cream paper.
+  function collage(name, images) {
+    const W = 2400, PAD = 110, GAP = 56, HEAD = 360, FOOT = 320, FRAME = 18;
+    const INK = '#1c1b22', PAPER = '#f3efe6';
+    // Repeatable "random": the same board always gives the same picture.
+    let seed = images.length * 7919;
+    const rand = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+
+    const cols = Math.min(images.length, Math.max(2, Math.min(8, Math.round(Math.sqrt(images.length * 1.5)))));
+    const colW = Math.min(820, (W - PAD * 2 - GAP * (cols - 1)) / cols);
+    const left = (W - cols * colW - GAP * (cols - 1)) / 2;
+    const columns = Array.from({ length: cols }, () => ({ items: [], height: 0 }));
+    for (const img of images) {
+      const column = columns.reduce((a, b) => (b.height < a.height ? b : a));
+      const h = (colW - FRAME * 2) * (img.height / img.width) + FRAME * 2;
+      column.items.push({ img, h });
+      column.height += h + GAP;
+    }
+    const body = Math.max(...columns.map((c) => c.height)) - GAP;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = Math.ceil(HEAD + body + FOOT);
+    const x = canvas.getContext('2d');
+    x.fillStyle = PAPER;
+    x.fillRect(0, 0, W, canvas.height);
+    // Paper grain.
+    for (let i = 0; i < (W * canvas.height) / 260; i++) {
+      x.fillStyle = rand() < 0.5 ? '#0000000d' : '#ffffff80';
+      x.fillRect(rand() * W, rand() * canvas.height, 3, 3);
+    }
+
+    const sparkle = (cx, cy, r, color) => {
+      x.fillStyle = color;
+      x.beginPath();
+      x.moveTo(cx, cy - r);
+      for (const [dx, dy] of [[r, 0], [0, r], [-r, 0], [0, -r]]) x.quadraticCurveTo(cx, cy, cx + dx, cy + dy);
+      x.fill();
+    };
+
+    // Shorter columns get more space between prints, so they all end level.
+    const prints = [];
+    columns.forEach((column, c) => {
+      const spare = body - (column.height - GAP);
+      const extra = spare / (column.items.length + 1);
+      let y = HEAD + extra;
+      for (const item of column.items) {
+        prints.push({ ...item, cx: left + c * (colW + GAP) + colW / 2, cy: y + item.h / 2 });
+        y += item.h + GAP + extra;
+      }
+    });
+
+    const tapes = ['#ffd23fcc', '#8fd3ffcc', '#ff9ecfcc', '#c8f27ecc'];
+    prints.forEach(({ img, h, cx, cy }, n) => {
+      x.save();
+      x.translate(cx, cy);
+      x.rotate(((n % 2 ? 1 : -1) * (0.6 + rand() * 1.6) * Math.PI) / 180);
+      x.shadowColor = '#0000002e';
+      x.shadowBlur = 30;
+      x.shadowOffsetY = 14;
+      x.fillStyle = '#fff';
+      x.fillRect(-colW / 2, -h / 2, colW, h);
+      x.shadowColor = 'transparent';
+      x.drawImage(img, -colW / 2 + FRAME, -h / 2 + FRAME, colW - FRAME * 2, h - FRAME * 2);
+      if (n % 3 === 0) {
+        x.translate((rand() - 0.5) * colW * 0.3, -h / 2);
+        x.rotate((rand() - 0.5) * 0.24);
+        x.fillStyle = tapes[(n / 3) % tapes.length];
+        x.fillRect(-colW * 0.18, -24, colW * 0.36, 48);
+      }
+      x.restore();
+    });
+
+    const colors = palette(images);
+    const accent = colors[0] || INK;
+    x.fillStyle = INK;
+    x.font = 'italic 900 170px "Arial Black", system-ui, sans-serif';
+    x.fillText(name.toLowerCase(), PAD, 235, W - PAD * 2 - 160);
+    sparkle(W - PAD - 70, 160, 90, accent);
+    sparkle(W - PAD - 160, 250, 40, INK);
+    x.fillStyle = INK;
+    x.fillRect(PAD, 290, W - PAD * 2, 5);
+    x.font = '30px "Courier New", monospace';
+    x.fillText(`MOODBOARD  /  ${images.length} PINS  /  ${new Date().toISOString().slice(0, 10)}`, PAD, 92);
+
+    // Colour strip.
+    const top = canvas.height - FOOT + 80;
+    const sw = (W - PAD * 2) / Math.max(colors.length, 1);
+    colors.forEach((hex, i) => {
+      x.fillStyle = hex;
+      x.fillRect(PAD + i * sw, top, sw + 1, 120);
+      x.fillStyle = INK;
+      x.fillText(hex, PAD + i * sw, top + 165);
+    });
+    return canvas;
+  }
+
   // One PNG with the board title, every pin in columns and the main colours.
   async function moodboard(status) {
     const MAX = 100;
@@ -153,37 +250,7 @@
     if (!images.length) throw new Error('No images found');
 
     status('Drawing...');
-    const W = 2400, PAD = 60, GAP = 24, HEAD = 170, FOOT = 190;
-    const cols = Math.min(images.length, Math.max(2, Math.min(8, Math.round(Math.sqrt(images.length * 1.5)))));
-    const colW = (W - PAD * 2 - GAP * (cols - 1)) / cols;
-    const heights = Array(cols).fill(HEAD);
-    const places = images.map((img) => {
-      const col = heights.indexOf(Math.min(...heights));
-      const h = colW * (img.height / img.width);
-      const place = { img, x: PAD + col * (colW + GAP), y: heights[col], h };
-      heights[col] += h + GAP;
-      return place;
-    });
-
-    const canvas = document.createElement('canvas');
-    canvas.width = W;
-    canvas.height = Math.ceil(Math.max(...heights) + FOOT);
-    const x = canvas.getContext('2d');
-    x.fillStyle = '#fff';
-    x.fillRect(0, 0, W, canvas.height);
-    x.fillStyle = '#111';
-    x.font = '700 80px system-ui, sans-serif';
-    x.fillText(name, PAD, 120, W - PAD * 2);
-    for (const p of places) x.drawImage(p.img, p.x, p.y, colW, p.h);
-
-    x.font = '26px system-ui, sans-serif';
-    palette(images).forEach((hex, i) => {
-      const left = PAD + i * 190;
-      x.fillStyle = hex;
-      x.fillRect(left, canvas.height - FOOT + 20, 166, 90);
-      x.fillStyle = '#111';
-      x.fillText(hex, left, canvas.height - FOOT + 146);
-    });
+    const canvas = collage(name, images);
 
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error('Board too large to draw');
