@@ -17,6 +17,8 @@ Click **▦ Moodboard** on any board and pick a style to get a single PNG with t
 - **Chrome Y2K:** black background, stars and chrome lettering
 - **Lookbook:** clean white grid
 
+Choose a format too: free height, Story (9:16), Post (4:5) or A4.
+
 ![Example moodboard made from test graphics](docs/moodboard.png)
 *Example made with test graphics. It uses the first 100 pins. Pins belong to their authors: credit them or ask before sharing a moodboard publicly.*
 

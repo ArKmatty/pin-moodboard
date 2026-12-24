@@ -141,28 +141,67 @@
       title: '300 150px "Helvetica Neue", Arial, sans-serif', meta: 'Arial, sans-serif' }
   };
 
-  function collage(name, images, style) {
-    const W = 2400, PAD = 110, HEAD = 360, FOOT = 320;
+  // height 0 = as tall as the pins need
+  const FORMATS = {
+    free: { label: 'Free', width: 2400, height: 0 },
+    story: { label: 'Story 9:16', width: 2160, height: 3840 },
+    post: { label: 'Post 4:5', width: 2160, height: 2700 },
+    a4: { label: 'A4', width: 2480, height: 3508 }
+  };
+
+  // Fills the shortest column first.
+  function arrange(images, cols, colW, gap, frame) {
+    const columns = Array.from({ length: cols }, () => ({ items: [], height: 0 }));
+    for (const img of images) {
+      const column = columns.reduce((a, b) => (b.height < a.height ? b : a));
+      const h = (colW - frame * 2) * (img.height / img.width) + frame * 2;
+      column.items.push({ img, h });
+      column.height += h + gap;
+    }
+    return { colW, columns, body: Math.max(...columns.map((c) => c.height)) - gap };
+  }
+
+  // For a fixed page: the column count that lets the prints be as big as possible.
+  function fit(images, width, height, gap, frame) {
+    let best;
+    for (let cols = 1; cols <= Math.min(images.length, 14); cols++) {
+      let low = frame * 2 + 1;
+      let high = (width - gap * (cols - 1)) / cols;
+      if (arrange(images, cols, high, gap, frame).body > height) {
+        for (let i = 0; i < 20; i++) {
+          const mid = (low + high) / 2;
+          if (arrange(images, cols, mid, gap, frame).body > height) high = mid;
+          else low = mid;
+        }
+        high = low;
+      }
+      if (!best || high > best.colW) best = arrange(images, cols, high, gap, frame);
+    }
+    return best;
+  }
+
+  function collage(name, images, style, format) {
+    const W = format.width, PAD = 110, HEAD = 360, FOOT = 320;
     const { gap: GAP, frame: FRAME, ink: INK, paper: PAPER } = style;
     // Repeatable "random": the same board always gives the same picture.
     let seed = images.length * 7919;
     const rand = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
 
-    const cols = Math.min(images.length, Math.max(2, Math.min(8, Math.round(Math.sqrt(images.length * 1.5)))));
-    const colW = Math.min(820, (W - PAD * 2 - GAP * (cols - 1)) / cols);
-    const left = (W - cols * colW - GAP * (cols - 1)) / 2;
-    const columns = Array.from({ length: cols }, () => ({ items: [], height: 0 }));
-    for (const img of images) {
-      const column = columns.reduce((a, b) => (b.height < a.height ? b : a));
-      const h = (colW - FRAME * 2) * (img.height / img.width) + FRAME * 2;
-      column.items.push({ img, h });
-      column.height += h + GAP;
+    let layout;
+    if (format.height) {
+      layout = fit(images, W - PAD * 2, format.height - HEAD - FOOT, GAP, FRAME);
+    } else {
+      const cols = Math.min(images.length, Math.max(2, Math.min(8, Math.round(Math.sqrt(images.length * 1.5)))));
+      layout = arrange(images, cols, Math.min(820, (W - PAD * 2 - GAP * (cols - 1)) / cols), GAP, FRAME);
     }
-    const body = Math.max(...columns.map((c) => c.height)) - GAP;
+    const { colW, columns } = layout;
+    const cols = columns.length;
+    const left = (W - cols * colW - GAP * (cols - 1)) / 2;
+    const body = format.height ? format.height - HEAD - FOOT : layout.body;
 
     const canvas = document.createElement('canvas');
     canvas.width = W;
-    canvas.height = Math.ceil(HEAD + body + FOOT);
+    canvas.height = format.height || Math.ceil(HEAD + body + FOOT);
     const x = canvas.getContext('2d');
     x.fillStyle = PAPER;
     x.fillRect(0, 0, W, canvas.height);
@@ -193,7 +232,7 @@
     columns.forEach((column, c) => {
       const spare = body - (column.height - GAP);
       const extra = style.level ? spare / (column.items.length + 1) : 0;
-      let y = HEAD + extra;
+      let y = HEAD + (style.level ? extra : spare / 2);
       for (const item of column.items) {
         prints.push({ ...item, cx: left + c * (colW + GAP) + colW / 2, cy: y + item.h / 2 });
         y += item.h + GAP + extra;
@@ -260,7 +299,7 @@
 
   // One PNG with the board title, every pin in columns and the main colours.
   // Small menu above the buttons; resolves to null if dismissed.
-  function pickStyle() {
+  function pickOptions() {
     return new Promise((resolve) => {
       const menu = document.createElement('div');
       menu.style.cssText =
@@ -274,6 +313,29 @@
       };
       const outside = (e) => { if (!menu.contains(e.target)) close(null); };
       const escape = (e) => { if (e.key === 'Escape') close(null); };
+      let format = FORMATS[localStorage.getItem('pinMoodboardFormat')] || FORMATS.free;
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;gap:4px;padding:4px 4px 8px;border-bottom:1px solid #ddd;margin-bottom:4px;white-space:nowrap';
+      const chips = Object.entries(FORMATS).map(([key, f]) => {
+        const chip = document.createElement('button');
+        chip.textContent = f.label;
+        chip.style.cssText = 'padding:6px 10px;border:0;border-radius:999px;font:600 13px system-ui,sans-serif;cursor:pointer';
+        chip.addEventListener('click', () => {
+          format = f;
+          localStorage.setItem('pinMoodboardFormat', key);
+          paint();
+        });
+        row.append(chip);
+        return [chip, f];
+      });
+      const paint = () => chips.forEach(([chip, f]) => {
+        chip.style.background = f === format ? '#1c1b22' : '#eee';
+        chip.style.color = f === format ? '#fff' : '#111';
+        chip.setAttribute('aria-pressed', f === format);
+      });
+      paint();
+      menu.append(row);
+
       for (const style of Object.values(STYLES)) {
         const item = document.createElement('button');
         item.textContent = style.label;
@@ -282,7 +344,7 @@
           'font:600 15px system-ui,sans-serif;cursor:pointer';
         item.onmouseenter = () => (item.style.background = '#eee');
         item.onmouseleave = () => (item.style.background = 'none');
-        item.addEventListener('click', () => close(style));
+        item.addEventListener('click', () => close({ style, format }));
         menu.append(item);
       }
       bar.append(menu);
@@ -292,8 +354,9 @@
   }
 
   async function moodboard(status) {
-    const style = await pickStyle();
-    if (!style) return false;
+    const choice = await pickOptions();
+    if (!choice) return false;
+    const { style, format } = choice;
     const MAX = 100;
     const { name, groups } = await readBoard(status);
     const pins = groups.flatMap((g) => g.pins);
@@ -313,13 +376,13 @@
     if (!images.length) throw new Error('No images found');
 
     status('Drawing...');
-    const canvas = collage(name, images, style);
+    const canvas = collage(name, images, style, format);
 
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error('Board too large to draw');
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = `${name} - moodboard ${style.label.toLowerCase()}.png`;
+    link.download = `${name} - moodboard ${style.label.toLowerCase()} ${format.label.split(' ')[0].toLowerCase()}.png`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     status(pins.length > images.length ? `Done: ${images.length} of ${pins.length} pins` : 'Moodboard saved');
