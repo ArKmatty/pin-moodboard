@@ -11,7 +11,11 @@ Turn a Pinterest board into a **scrapbook moodboard** in one click, or download 
 
 ## Moodboard
 
-Click **▦ Moodboard** on any board and get a single PNG: tilted prints with tape on cream paper, the board title, and its main colours with hex codes.
+Click **▦ Moodboard** on any board and pick a style to get a single PNG with the board title, its pins and its main colours with hex codes:
+
+- **Scrapbook:** tilted prints with tape on cream paper
+- **Chrome Y2K:** black background, stars and chrome lettering
+- **Lookbook:** clean white grid
 
 ![Example moodboard made from test graphics](docs/moodboard.png)
 *Example made with test graphics. It uses the first 100 pins. Pins belong to their authors: credit them or ask before sharing a moodboard publicly.*

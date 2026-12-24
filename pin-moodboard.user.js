@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Pin Moodboard
 // @namespace    https://github.com/ArKmatty/pin-moodboard
-// @version      1.4.1
+// @version      1.5.0
 // @description  Download every pin of a board in one click, in full resolution.
 // @match        https://*.pinterest.com/*
 // @grant        GM_download
@@ -176,10 +176,18 @@ const doneNote = GM_info.downloadMode === 'browser' ? '' : ' (no folders: set Do
     return picked.map((p) => '#' + p.map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase());
   }
 
-  // Scrapbook layout: tilted prints with tape on cream paper.
-  function collage(name, images) {
-    const W = 2400, PAD = 110, GAP = 56, HEAD = 360, FOOT = 320, FRAME = 18;
-    const INK = '#1c1b22', PAPER = '#f3efe6';
+  const STYLES = {
+    scrapbook: { label: 'Scrapbook', paper: '#f3efe6', ink: '#1c1b22', gap: 56, frame: 18, tilt: true, tape: true, level: true,
+      title: 'italic 900 170px "Arial Black", system-ui, sans-serif', meta: '"Courier New", monospace' },
+    chrome: { label: 'Chrome Y2K', paper: '#07070b', ink: '#e9ecf5', gap: 44, frame: 6, level: true, chrome: true,
+      title: 'italic 900 170px "Arial Black", system-ui, sans-serif', meta: '"Courier New", monospace' },
+    lookbook: { label: 'Lookbook', paper: '#ffffff', ink: '#111111', gap: 32, frame: 0,
+      title: '300 150px "Helvetica Neue", Arial, sans-serif', meta: 'Arial, sans-serif' }
+  };
+
+  function collage(name, images, style) {
+    const W = 2400, PAD = 110, HEAD = 360, FOOT = 320;
+    const { gap: GAP, frame: FRAME, ink: INK, paper: PAPER } = style;
     // Repeatable "random": the same board always gives the same picture.
     let seed = images.length * 7919;
     const rand = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
@@ -202,10 +210,12 @@ const doneNote = GM_info.downloadMode === 'browser' ? '' : ' (no folders: set Do
     const x = canvas.getContext('2d');
     x.fillStyle = PAPER;
     x.fillRect(0, 0, W, canvas.height);
-    // Paper grain.
-    for (let i = 0; i < (W * canvas.height) / 260; i++) {
-      x.fillStyle = rand() < 0.5 ? '#0000000d' : '#ffffff80';
-      x.fillRect(rand() * W, rand() * canvas.height, 3, 3);
+    // Paper grain (scrapbook) or a field of stars (chrome).
+    if (style.tape) {
+      for (let i = 0; i < (W * canvas.height) / 260; i++) {
+        x.fillStyle = rand() < 0.5 ? '#0000000d' : '#ffffff80';
+        x.fillRect(rand() * W, rand() * canvas.height, 3, 3);
+      }
     }
 
     const sparkle = (cx, cy, r, color) => {
@@ -216,11 +226,17 @@ const doneNote = GM_info.downloadMode === 'browser' ? '' : ' (no folders: set Do
       x.fill();
     };
 
+    if (style.chrome) {
+      for (let i = 0; i < (W * canvas.height) / 30000; i++) {
+        sparkle(rand() * W, rand() * canvas.height, 4 + rand() ** 3 * 34, '#cfd8ff99');
+      }
+    }
+
     // Shorter columns get more space between prints, so they all end level.
     const prints = [];
     columns.forEach((column, c) => {
       const spare = body - (column.height - GAP);
-      const extra = spare / (column.items.length + 1);
+      const extra = style.level ? spare / (column.items.length + 1) : 0;
       let y = HEAD + extra;
       for (const item of column.items) {
         prints.push({ ...item, cx: left + c * (colW + GAP) + colW / 2, cy: y + item.h / 2 });
@@ -228,19 +244,30 @@ const doneNote = GM_info.downloadMode === 'browser' ? '' : ' (no folders: set Do
       }
     });
 
+    function silver(from, to) {
+      const g = x.createLinearGradient(0, from, 0, to);
+      ['#ffffff', '#9aa3b8', '#f4f6ff', '#596078', '#e3e7f5'].forEach((c, i) => g.addColorStop(i / 4, c));
+      return g;
+    }
+
     const tapes = ['#ffd23fcc', '#8fd3ffcc', '#ff9ecfcc', '#c8f27ecc'];
     prints.forEach(({ img, h, cx, cy }, n) => {
       x.save();
       x.translate(cx, cy);
-      x.rotate(((n % 2 ? 1 : -1) * (0.6 + rand() * 1.6) * Math.PI) / 180);
-      x.shadowColor = '#0000002e';
-      x.shadowBlur = 30;
-      x.shadowOffsetY = 14;
-      x.fillStyle = '#fff';
+      if (style.tilt) x.rotate(((n % 2 ? 1 : -1) * (0.6 + rand() * 1.6) * Math.PI) / 180);
+      if (style.tape) {
+        x.shadowColor = '#0000002e';
+        x.shadowBlur = 30;
+        x.shadowOffsetY = 14;
+      } else if (style.chrome) {
+        x.shadowColor = '#8fa8ff';
+        x.shadowBlur = 36;
+      }
+      x.fillStyle = style.chrome ? silver(-h / 2, h / 2) : '#fff';
       x.fillRect(-colW / 2, -h / 2, colW, h);
       x.shadowColor = 'transparent';
       x.drawImage(img, -colW / 2 + FRAME, -h / 2 + FRAME, colW - FRAME * 2, h - FRAME * 2);
-      if (n % 3 === 0) {
+      if (style.tape && n % 3 === 0) {
         x.translate((rand() - 0.5) * colW * 0.3, -h / 2);
         x.rotate((rand() - 0.5) * 0.24);
         x.fillStyle = tapes[(n / 3) % tapes.length];
@@ -251,14 +278,16 @@ const doneNote = GM_info.downloadMode === 'browser' ? '' : ' (no folders: set Do
 
     const colors = palette(images);
     const accent = colors[0] || INK;
+    x.fillStyle = style.chrome ? silver(100, 245) : INK;
+    x.font = style.title;
+    x.fillText(style.tape || style.chrome ? name.toLowerCase() : name.toUpperCase(), PAD, 235, W - PAD * 2 - 160);
+    if (style.tape || style.chrome) {
+      sparkle(W - PAD - 70, 160, 90, style.chrome ? '#fff' : accent);
+      sparkle(W - PAD - 160, 250, 40, INK);
+    }
     x.fillStyle = INK;
-    x.font = 'italic 900 170px "Arial Black", system-ui, sans-serif';
-    x.fillText(name.toLowerCase(), PAD, 235, W - PAD * 2 - 160);
-    sparkle(W - PAD - 70, 160, 90, accent);
-    sparkle(W - PAD - 160, 250, 40, INK);
-    x.fillStyle = INK;
-    x.fillRect(PAD, 290, W - PAD * 2, 5);
-    x.font = '30px "Courier New", monospace';
+    x.fillRect(PAD, 290, W - PAD * 2, style.tape ? 5 : 2);
+    x.font = `30px ${style.meta}`;
     x.fillText(`MOODBOARD  /  ${images.length} PINS  /  ${new Date().toISOString().slice(0, 10)}`, PAD, 92);
 
     // Colour strip.
@@ -274,7 +303,41 @@ const doneNote = GM_info.downloadMode === 'browser' ? '' : ' (no folders: set Do
   }
 
   // One PNG with the board title, every pin in columns and the main colours.
+  // Small menu above the buttons; resolves to null if dismissed.
+  function pickStyle() {
+    return new Promise((resolve) => {
+      const menu = document.createElement('div');
+      menu.style.cssText =
+        'position:absolute;left:0;bottom:calc(100% + 10px);display:flex;flex-direction:column;min-width:180px;padding:6px;' +
+        'border-radius:16px;background:#fff;box-shadow:0 6px 24px #0004';
+      const close = (value) => {
+        menu.remove();
+        document.removeEventListener('click', outside, true);
+        document.removeEventListener('keydown', escape, true);
+        resolve(value);
+      };
+      const outside = (e) => { if (!menu.contains(e.target)) close(null); };
+      const escape = (e) => { if (e.key === 'Escape') close(null); };
+      for (const style of Object.values(STYLES)) {
+        const item = document.createElement('button');
+        item.textContent = style.label;
+        item.style.cssText =
+          'padding:10px 14px;border:0;border-radius:10px;background:none;color:#111;text-align:left;' +
+          'font:600 15px system-ui,sans-serif;cursor:pointer';
+        item.onmouseenter = () => (item.style.background = '#eee');
+        item.onmouseleave = () => (item.style.background = 'none');
+        item.addEventListener('click', () => close(style));
+        menu.append(item);
+      }
+      bar.append(menu);
+      document.addEventListener('click', outside, true);
+      document.addEventListener('keydown', escape, true);
+    });
+  }
+
   async function moodboard(status) {
+    const style = await pickStyle();
+    if (!style) return false;
     const MAX = 100;
     const { name, groups } = await readBoard(status);
     const pins = groups.flatMap((g) => g.pins);
@@ -294,13 +357,13 @@ const doneNote = GM_info.downloadMode === 'browser' ? '' : ' (no folders: set Do
     if (!images.length) throw new Error('No images found');
 
     status('Drawing...');
-    const canvas = collage(name, images);
+    const canvas = collage(name, images, style);
 
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error('Board too large to draw');
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = `${name} - moodboard.png`;
+    link.download = `${name} - moodboard ${style.label.toLowerCase()}.png`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     status(pins.length > images.length ? `Done: ${images.length} of ${pins.length} pins` : 'Moodboard saved');
@@ -328,7 +391,11 @@ const doneNote = GM_info.downloadMode === 'browser' ? '' : ' (no folders: set Do
       if (busy) return;
       busy = true;
       try {
-        await action((text) => (button.textContent = text));
+        // false = cancelled, ready again straight away
+        if ((await action((text) => (button.textContent = text))) === false) {
+          busy = false;
+          return;
+        }
       } catch (e) {
         button.textContent = e.message;
       }
